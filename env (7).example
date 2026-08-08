@@ -1,0 +1,198 @@
+import { useState } from 'react';
+import type { Car, Transmission } from '../../types';
+import { uploadCarImage } from '../../api/cars';
+import { resolveImageUrl } from '../../api/client';
+import CarBackdrop from '../../components/CarBackdrop';
+
+interface Props {
+  initial?: Partial<Car>;
+  onSubmit: (data: Partial<Car>) => Promise<void>;
+  onCancel: () => void;
+}
+
+const emptyForm: Partial<Car> = {
+  brand: '', model: '', year: '', price: '', km: '',
+  transmission: 'Manual', description: '', image_url: '',
+  featured: false, hero_order: null, below_fipe: false,
+};
+
+export default function CarForm({ initial, onSubmit, onCancel }: Props) {
+  const [form, setForm] = useState<Partial<Car>>({ ...emptyForm, ...initial });
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  function set<K extends keyof Car>(key: K, value: Car[K]) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const url = await uploadCarImage(file);
+      set('image_url', url);
+    } catch {
+      setError('Falha ao enviar imagem. Use PNG com fundo transparente, WEBP ou JPEG (até 8MB).');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.brand || !form.model || !form.transmission) {
+      setError('Marca, modelo e câmbio são obrigatórios.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await onSubmit(form);
+    } catch {
+      setError('Não foi possível salvar. Verifique os dados e tente novamente.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
+      {/* Preview da imagem com o backdrop padrão do site */}
+      <div>
+        <div className="h-56 w-full">
+          <CarBackdrop>
+            {form.image_url ? (
+              <img src={resolveImageUrl(form.image_url) ?? ''} alt="Preview" className="max-h-full max-w-full object-contain" />
+            ) : (
+              <span className="text-xs text-ink-muted">Preview da imagem</span>
+            )}
+          </CarBackdrop>
+        </div>
+        <label className="mt-3 block">
+          <span className="mb-1 block font-mono text-xs uppercase tracking-widest text-ink-muted">
+            Foto (PNG com fundo transparente)
+          </span>
+          <input
+            type="file"
+            accept="image/png,image/webp,image/jpeg"
+            onChange={handleFile}
+            className="w-full text-xs text-ink-muted file:mr-3 file:rounded-lg file:border-0 file:bg-bg-card file:px-3 file:py-2 file:text-xs file:text-ink file:ring-1 file:ring-line"
+          />
+          {uploading && <span className="mt-1 block text-xs text-lime">Enviando…</span>}
+        </label>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Marca *">
+          <input value={form.brand ?? ''} onChange={(e) => set('brand', e.target.value)} className="input" />
+        </Field>
+        <Field label="Modelo *">
+          <input value={form.model ?? ''} onChange={(e) => set('model', e.target.value)} className="input" />
+        </Field>
+        <Field label="Ano">
+          <input value={form.year ?? ''} onChange={(e) => set('year', e.target.value)} className="input" placeholder="Ex: 2022" />
+        </Field>
+        <Field label="Preço (R$)">
+          <input
+            type="number"
+            value={form.price ?? ''}
+            onChange={(e) => set('price', e.target.value)}
+            className="input"
+            placeholder="Ex: 89000"
+          />
+        </Field>
+        <Field label="KM rodados">
+          <input
+            type="number"
+            value={form.km ?? ''}
+            onChange={(e) => set('km', e.target.value)}
+            className="input"
+            placeholder="Ex: 42000"
+          />
+        </Field>
+        <Field label="Câmbio *">
+          <select
+            value={form.transmission as Transmission}
+            onChange={(e) => set('transmission', e.target.value as Transmission)}
+            className="input"
+          >
+            <option value="Manual">Manual</option>
+            <option value="Automático">Automático</option>
+          </select>
+        </Field>
+
+        <Field label="Descrição" full>
+          <textarea
+            value={form.description ?? ''}
+            onChange={(e) => set('description', e.target.value)}
+            rows={4}
+            className="input"
+          />
+        </Field>
+
+        <Field label="Ordem no carrossel da Home (1 a 5, deixe vazio se não for exibir)">
+          <input
+            type="number"
+            min={1}
+            max={5}
+            value={form.hero_order ?? ''}
+            onChange={(e) => set('hero_order', e.target.value ? Number(e.target.value) : null)}
+            className="input"
+          />
+        </Field>
+
+        <div className="flex flex-col gap-3 pt-6">
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={!!form.featured}
+              onChange={(e) => set('featured', e.target.checked)}
+              className="h-4 w-4 accent-lime"
+            />
+            Exibir em "Veículos em destaque" (Home)
+          </label>
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              checked={!!form.below_fipe}
+              onChange={(e) => set('below_fipe', e.target.checked)}
+              className="h-4 w-4 accent-lime"
+            />
+            Marcar como "Abaixo da Fipe"
+          </label>
+        </div>
+
+        {error && <p className="col-span-full text-sm text-red-400">{error}</p>}
+
+        <div className="col-span-full flex gap-3 pt-2">
+          <button
+            type="submit"
+            disabled={saving || uploading}
+            className="rounded-full bg-lime px-6 py-3 text-sm font-semibold text-bg transition-transform hover:scale-[1.02] disabled:opacity-60"
+          >
+            {saving ? 'Salvando…' : 'Salvar veículo'}
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-full px-6 py-3 text-sm text-ink-muted ring-1 ring-line hover:text-ink"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function Field({ label, children, full }: { label: string; children: React.ReactNode; full?: boolean }) {
+  return (
+    <label className={`block ${full ? 'sm:col-span-2' : ''}`}>
+      <span className="mb-1 block font-mono text-xs uppercase tracking-widest text-ink-muted">{label}</span>
+      {children}
+    </label>
+  );
+}

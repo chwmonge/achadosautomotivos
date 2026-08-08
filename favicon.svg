@@ -1,0 +1,56 @@
+import { api } from './client';
+import type { Car } from '../types';
+
+export interface CarFilters {
+  brand?: string;
+  model?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  minYear?: string;
+  maxYear?: string;
+  transmission?: string;
+}
+
+export async function getCars(filters: CarFilters = {}): Promise<Car[]> {
+  const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
+  const { data } = await api.get('/api/cars', { params });
+  return data;
+}
+
+export async function getFeaturedCars(): Promise<Car[]> {
+  const { data } = await api.get('/api/cars/featured');
+  return data;
+}
+
+export async function getHeroCars(): Promise<Car[]> {
+  const { data } = await api.get('/api/cars/hero');
+  return data;
+}
+
+export async function getCar(id: number): Promise<Car> {
+  const { data } = await api.get(`/api/cars/${id}`);
+  return data;
+}
+
+export async function createCar(payload: Partial<Car>): Promise<Car> {
+  const { data } = await api.post('/api/cars', payload);
+  return data;
+}
+
+export async function updateCar(id: number, payload: Partial<Car>): Promise<Car> {
+  const { data } = await api.put(`/api/cars/${id}`, payload);
+  return data;
+}
+
+export async function deleteCar(id: number): Promise<void> {
+  await api.delete(`/api/cars/${id}`);
+}
+
+export async function uploadCarImage(file: File): Promise<string> {
+  const form = new FormData();
+  form.append('image', file);
+  const { data } = await api.post('/api/upload', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data.url as string;
+}

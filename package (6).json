@@ -1,0 +1,36 @@
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../hooks/useAuth';
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  `rounded-lg px-4 py-2.5 text-sm transition-colors ${
+    isActive ? 'bg-lime text-bg font-semibold' : 'text-ink-muted hover:bg-bg-card hover:text-ink'
+  }`;
+
+export default function AdminLayout() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    logout();
+    navigate('/admin/login');
+  }
+
+  return (
+    <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-10 md:flex-row md:px-8">
+      <aside className="flex shrink-0 flex-row gap-2 overflow-x-auto md:w-56 md:flex-col">
+        <NavLink to="/admin" end className={linkClass}>Carros</NavLink>
+        <NavLink to="/admin/depoimentos" className={linkClass}>Depoimentos</NavLink>
+        <button
+          onClick={handleLogout}
+          className="mt-0 rounded-lg px-4 py-2.5 text-left text-sm text-ink-muted transition-colors hover:bg-bg-card hover:text-red-400 md:mt-auto"
+        >
+          Sair
+        </button>
+      </aside>
+
+      <main className="flex-1">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

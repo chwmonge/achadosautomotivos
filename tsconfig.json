@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react';
+import HeroCarousel from '../components/HeroCarousel';
+import SearchBar from '../components/SearchBar';
+import CarCard from '../components/CarCard';
+import Testimonials from '../components/Testimonials';
+import WhyUs from '../components/WhyUs';
+import CTASection from '../components/CTASection';
+import { getHeroCars, getFeaturedCars } from '../api/cars';
+import { getTestimonials } from '../api/testimonials';
+import type { Car, Testimonial } from '../types';
+
+export default function Home() {
+  const [heroCars, setHeroCars] = useState<Car[]>([]);
+  const [featured, setFeatured] = useState<Car[]>([]);
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([getHeroCars(), getFeaturedCars(), getTestimonials()])
+      .then(([hero, feat, test]) => {
+        setHeroCars(hero);
+        setFeatured(feat);
+        setTestimonials(test);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <>
+      <section className="mx-auto max-w-7xl px-5 pb-16 pt-4 md:px-8">
+        {loading ? (
+          <div className="flex h-[380px] items-center justify-center text-ink-muted">Carregando…</div>
+        ) : (
+          <HeroCarousel cars={heroCars} />
+        )}
+        <div className="mt-12">
+          <SearchBar />
+        </div>
+      </section>
+
+      {featured.length > 0 && (
+        <section className="mx-auto max-w-7xl px-5 py-16 md:px-8">
+          <span className="font-mono text-xs uppercase tracking-widest text-lime">Catálogo</span>
+          <h2 className="mt-2 font-display text-3xl tracking-wide text-ink md:text-4xl">
+            Veículos em destaque
+          </h2>
+          <div className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+            {featured.map((car) => (
+              <CarCard key={car.id} car={car} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <Testimonials items={testimonials} />
+      <WhyUs />
+      <CTASection />
+    </>
+  );
+}

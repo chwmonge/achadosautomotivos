@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react';
+import { getCars, createCar, updateCar, deleteCar } from '../../api/cars';
+import type { Car } from '../../types';
+import { resolveImageUrl } from '../../api/client';
+import { formatKm, formatPrice } from '../../utils/format';
+import CarForm from './CarForm';
+
+export default function AdminCars() {
+  const [cars, setCars] = useState<Car[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<Car | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  function load() {
+    setLoading(true);
+    getCars().then(setCars).finally(() => setLoading(false));
+  }
+
+  useEffect(load, []);
+
+  async function handleCreate(data: Partial<Car>) {
+    await createCar(data);
+    setCreating(false);
+    load();
+  }
+
+  async function handleUpdate(data: Partial<Car>) {
+    if (!editing) return;
+    await updateCar(editing.id, data);
+    setEditing(null);
+    load();
+  }
+
+  async function handleDelete(car: Car) {
+    if (!confirm(`Excluir ${car.brand} ${car.model}? Essa ação não pode ser desfeita.`)) return;
+    await deleteCar(car.id);
+    load();
+  }
+
+  if (creating) {
+    return (
+      <div>
+        <h1 className="mb-6 font-display text-2xl tracking-wide text-ink">Novo veículo</h1>
+        <CarForm onSubmit={handleCreate} onCancel={() => setCreating(false)} />
+      </div>
+    );
+  }
+
+  if (editing) {
+    return (
+      <div>
+        <h1 className="mb-6 font-display text-2xl tracking-wide text-ink">
+          Editando: {editing.brand} {editing.model}
+        </h1>
+        <CarForm initial={editing} onSubmit={handleUpdate} onCancel={() => setEditing(null)} />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="font-display text-2xl tracking-wide text-ink">Veículos ({cars.length})</h1>
+        <button
+          onClick={() => setCreating(true)}
+          className="rounded-full bg-lime px-5 py-2.5 text-sm font-semibold text-bg transition-transform hover:scale-[1.02]"
+        >
+          + Adicionar veículo
+        </button>
+      </div>
+
+      {loading ? (
+        <p className="text-ink-muted">Carregando…</p>
+      ) : cars.length === 0 ? (
+        <p className="text-ink-muted">Nenhum veículo cadastrado ainda.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-2xl ring-1 ring-line">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-bg-card text-ink-muted">
+              <tr>
+                <th className="px-4 py-3 font-mono text-xs uppercase tracking-widest">Foto</th>
+                <th className="px-4 py-3 font-mono text-xs uppercase tracking-widest">Veículo</th>
+                <th className="px-4 py-3 font-mono text-xs uppercase tracking-widest">Preço</th>
+                <th className="px-4 py-3 font-mono text-xs uppercase tracking-widest">KM</th>
+                <th className="px-4 py-3 font-mono text-xs uppercase tracking-widest">Câmbio</th>
+                <th className="px-4 py-3 font-mono text-xs uppercase tracking-widest">Home</th>
+                <th className="px-4 py-3" />
+              </tr>
+            </thead>
+            <tbody>
+              {cars.map((car) => (
+                <tr key={car.id} className="border-t border-line">
+                  <td className="px-4 py-3">
+                    {car.image_url ? (
+                      <img
+                        src={resolveImageUrl(car.image_url) ?? ''}
+                        alt=""
+                        className="h-12 w-16 rounded-lg bg-bg-panel object-contain"
+                      />
+                    ) : (
+                      <div className="h-12 w-16 rounded-lg bg-bg-panel" />
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-ink">
+                    {car.brand} {car.model} {car.year ? `· ${car.year}` : ''}
+                  </td>
+                  <td className="px-4 py-3 text-ink-muted">{car.price ? formatPrice(car.price) : '—'}</td>
+                  <td className="px-4 py-3 text-ink-muted">{car.km ? formatKm(car.km) : '—'}</td>
+                  <td className="px-4 py-3 text-ink-muted">{car.transmission}</td>
+                  <td className="px-4 py-3 text-ink-muted">
+                    {car.featured && <span className="mr-1 rounded bg-lime/10 px-1.5 py-0.5 text-[10px] text-lime">Destaque</span>}
+                    {car.hero_order && <span className="rounded bg-lime/10 px-1.5 py-0.5 text-[10px] text-lime">Hero #{car.hero_order}</span>}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <button onClick={() => setEditing(car)} className="mr-3 text-ink-muted hover:text-lime">Editar</button>
+                    <button onClick={() => handleDelete(car)} className="text-ink-muted hover:text-red-400">Excluir</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
